@@ -5,7 +5,8 @@ body {
   color: #202d25;
   font-family: "Trebuchet MS", Arial, sans-serif;
 }
-header, strong, article, .summary, .voter, .label, #status {
+[hidden] { display: none !important }
+header, strong, article, .summary, .actions, .voter, .label, #status {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -48,8 +49,46 @@ section {
   padding: 11px 13px;
 }
 .voter input:focus { outline: 3px solid #d9eddb; border-color: #258654 }
-.summary { min-height: 64px }
+.summary { min-height: 64px; gap: 12px }
+.actions { gap: 16px }
+#closed-message {
+  margin: 16px 0;
+  padding: 13px 18px;
+  border-radius: 12px;
+  background: #e4efe5;
+  color: #1a513e;
+  font-weight: bold;
+}
+.closed .track span { opacity: .8 }
 article { border-top: 1px solid #ecece6; padding: 21px 0; gap: 4% }
+.option {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+.option:hover { background: transparent }
+.option-content { display: flex; align-items: center; gap: 4%; width: 100% }
+.option:disabled { opacity: 1 }
+.closed .option { cursor: pointer; border-radius: 12px }
+.closed .option:hover .option-content { background: #f7f8f2 }
+.option:focus-visible { outline: 3px solid #b7d5bf; outline-offset: 5px }
+.option[aria-expanded="true"] .option-content { padding-bottom: 13px }
+.voter-details {
+  display: block;
+  border-top: 1px solid #e5e9e1;
+  padding: 12px 3px 2px;
+  color: #526459;
+  font-size: 14px;
+  font-weight: normal;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.voter-details.has-voters::before { content: "Voters: "; font-weight: bold; color: #202d25 }
 .icon {
   background: var(--tint);
   border-radius: 17px;
@@ -57,12 +96,12 @@ article { border-top: 1px solid #ecece6; padding: 21px 0; gap: 4% }
   line-height: 60px;
   font-size: 34px;
 }
-.results { flex: 1 }
+.results { display: block; flex: 1; min-width: 0 }
 .label { font-size: 20px; gap: 5px }
 .label span { font-size: 14px; color: #60675f; font-variant-numeric: tabular-nums }
-.track, .track div { height: 9px; border-radius: 8px; background: #efefe9 }
+.track, .track span { display: block; height: 9px; border-radius: 8px; background: #efefe9 }
 .track { margin-top: 10px }
-.track div { background: var(--accent); transition: width .3s }
+.track span { background: var(--accent); transition: width .3s }
 button {
   cursor: pointer;
   border: 0;
@@ -77,18 +116,25 @@ button {
 button:hover { background: #28755a }
 button:active { transform: translateY(2px) }
 button:disabled { cursor: default; opacity: .55 }
-#reset { background: transparent; color: #596259; font-size: 14px; padding: 12px 0 12px 12px }
+#reset { background: transparent; color: #596259; font-size: 14px; padding: 12px 0 }
 #reset:hover:enabled { text-decoration: underline }
+#close { font-size: 14px; padding: 10px 15px }
 #error { color: #a43320 }
 @media (max-width: 520px) {
   header { padding: 18px 5% }
   strong { font-size: 19px }
   p { font-size: 14px; margin: 12px 0 24px }
+  #closed-message { margin: 16px 0; padding: 12px }
   section { padding: 0 4% }
+  .summary { gap: 6px }
+  .actions { gap: 8px }
+  #close { padding: 10px; font-size: 12px }
+  #reset { font-size: 12px }
   .voter { align-items: flex-start; flex-direction: column; gap: 7px }
   .icon { width: 42px; line-height: 44px; font-size: 24px; border-radius: 12px }
   button { padding: 12px 10px; font-size: 14px }
   .label { font-size: 16px }
   .label span { font-size: 12px }
   article { gap: 3% }
+  .option { padding: 0 }
 }

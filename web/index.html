@@ -21,6 +21,7 @@
   <main>
     <h1>What’s for lunch?</h1>
     <p id="poll-help">Enter your name, then pick a favorite. Each name can vote once.</p>
+    <p id="closed-message" hidden>This poll is closed. Select an option to see who voted for it.</p>
     <section aria-label="Lunch poll">
       <div class="voter">
         <label for="name">Your name</label>
@@ -28,7 +29,10 @@
       </div>
       <div class="summary">
         <b id="total" aria-live="polite">Loading votes…</b>
-        <button id="reset" disabled>↺ Reset poll</button>
+        <div class="actions">
+          <button id="close" disabled>Close poll</button>
+          <button id="reset" disabled>↺ Reset poll</button>
+        </div>
       </div>
       <div id="choices"></div>
     </section>
@@ -36,12 +40,17 @@
   </main>
   <template>
     <article>
-      <span class="icon" aria-hidden="true"></span>
-      <div class="results">
-        <div class="label"><b></b><span></span></div>
-        <div class="track"><div></div></div>
-      </div>
-      <button>+ Vote</button>
+      <button class="option" type="button" aria-expanded="false" disabled>
+        <span class="option-content">
+          <span class="icon" aria-hidden="true"></span>
+          <span class="results">
+            <span class="label"><b></b><span></span></span>
+            <span class="track"><span></span></span>
+          </span>
+        </span>
+        <span class="voter-details" hidden></span>
+      </button>
+      <button class="vote">+ Vote</button>
     </article>
   </template>
 </body>

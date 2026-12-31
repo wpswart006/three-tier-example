@@ -14,6 +14,13 @@ await db.query(`
   CREATE TABLE IF NOT EXISTS voters (
     name text PRIMARY KEY
   );
+  ALTER TABLE voters ADD COLUMN IF NOT EXISTS display_name text;
+  ALTER TABLE voters ADD COLUMN IF NOT EXISTS choice text REFERENCES choices(name);
+  CREATE TABLE IF NOT EXISTS poll_state (
+    id integer PRIMARY KEY,
+    closed boolean NOT NULL DEFAULT false
+  );
+  INSERT INTO poll_state (id) VALUES (1) ON CONFLICT DO NOTHING;
 `);
 
 class RequestError extends Error {
@@ -55,6 +62,12 @@ async function castVote(choice, name) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    const { rows } = await client.query('SELECT closed FROM poll_state WHERE id = 1 FOR UPDATE');
+    if (rows[0].closed) {
+      await client.query('ROLLBACK');
+      return { status: 409, error: 'This poll is closed. Voting has ended.' };
+    }
+
     const result = await client.query('UPDATE choices SET votes = votes + 1 WHERE name = $1', [choice]);
     if (!result.rowCount) {
       await client.query('ROLLBACK');
@@ -62,8 +75,8 @@ async function castVote(choice, name) {
     }
 
     const voter = await client.query(
-      'INSERT INTO voters (name) VALUES ($1) ON CONFLICT DO NOTHING RETURNING name',
-      [name.toLowerCase()]
+      'INSERT INTO voters (name, display_name, choice) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING name',
+      [name.toLowerCase(), name, choice]
     );
     if (!voter.rowCount) {
       await client.query('ROLLBACK');
@@ -91,10 +104,13 @@ createServer(async (req, res) => {
       const name = await readVoterName(req);
       const rejection = await castVote(vote[1], name);
       if (rejection) return send(rejection.status, { error: rejection.error });
+    } else if (req.method === 'POST' && req.url === '/api/close') {
+      await db.query('UPDATE poll_state SET closed = true WHERE id = 1');
     } else if (req.method === 'POST' && req.url === '/api/reset') {
       const client = await db.connect();
       try {
         await client.query('BEGIN');
+        await client.query('UPDATE poll_state SET closed = false WHERE id = 1');
         await client.query('UPDATE choices SET votes = 0');
         await client.query('DELETE FROM voters');
         await client.query('COMMIT');
@@ -108,8 +124,22 @@ createServer(async (req, res) => {
       return send(404, { error: 'Unknown route' });
     }
 
-    const { rows } = await db.query('SELECT name, votes FROM choices ORDER BY name');
-    send(200, rows);
+    const { rows } = await db.query(`
+      SELECT choices.name, choices.votes, poll_state.closed,
+        CASE WHEN poll_state.closed THEN (
+          SELECT COALESCE(json_agg(voters.display_name ORDER BY voters.name), '[]'::json)
+          FROM voters WHERE voters.choice = choices.name
+        ) ELSE '[]'::json END AS voters
+      FROM choices CROSS JOIN poll_state ORDER BY choices.name
+    `);
+    send(200, {
+      closed: rows[0].closed,
+      choices: rows.map(({ name, votes, voters }) => ({
+        name,
+        votes,
+        voters: rows[0].closed ? voters : undefined
+      }))
+    });
   } catch (error) {
     if (error instanceof RequestError) return send(error.status, { error: error.message });
     console.error(error);
