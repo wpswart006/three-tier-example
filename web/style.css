@@ -5,7 +5,7 @@ body {
   color: #202d25;
   font-family: "Trebuchet MS", Arial, sans-serif;
 }
-header, strong, article, .summary, .label, #status {
+header, strong, article, .summary, .voter, .label, #status {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -35,6 +35,19 @@ section {
   padding: 0 5%;
   box-shadow: 0 6px 0 #eeece3;
 }
+.voter { gap: 18px; padding: 24px 0 4px; text-align: left }
+.voter label { font-size: 14px; font-weight: bold; white-space: nowrap }
+.voter input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #c9cec4;
+  border-radius: 10px;
+  background: #fff;
+  color: #202d25;
+  font: 16px inherit;
+  padding: 11px 13px;
+}
+.voter input:focus { outline: 3px solid #d9eddb; border-color: #258654 }
 .summary { min-height: 64px }
 article { border-top: 1px solid #ecece6; padding: 21px 0; gap: 4% }
 .icon {
@@ -72,6 +85,7 @@ button:disabled { cursor: default; opacity: .55 }
   strong { font-size: 19px }
   p { font-size: 14px; margin: 12px 0 24px }
   section { padding: 0 4% }
+  .voter { align-items: flex-start; flex-direction: column; gap: 7px }
   .icon { width: 42px; line-height: 44px; font-size: 24px; border-radius: 12px }
   button { padding: 12px 10px; font-size: 14px }
   .label { font-size: 16px }

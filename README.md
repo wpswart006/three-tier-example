@@ -6,11 +6,11 @@ A team lunch poll in three containers. All you need is Docker with Docker Compos
 docker compose up --build -d --wait
 ```
 
-Open [localhost:8080](http://localhost:8080). The first run downloads the images and installs the API dependencies inside Docker.
+Open [localhost:8117](http://localhost:8117). The first run downloads the images and installs the API dependencies inside Docker.
 
 ## Two-minute demo
 
-1. Open the poll in two tabs. Vote a few times in one tab. The other updates every two seconds. Each click counts, so one person can demonstrate the whole poll.
+1. Open the poll in two tabs. Enter a name and vote in one tab; the other updates every two seconds. Names must be non-empty, and each name can vote only once (case-insensitively).
 2. Run `docker compose ps` to show the three containers. Only the web server publishes a host port.
 3. Show the saved counts directly in PostgreSQL.
 
@@ -25,17 +25,21 @@ Open [localhost:8080](http://localhost:8080). The first run downloads the images
    docker compose up -d --wait
    ```
 
-5. Reload the page. The votes survived because Docker kept the named volume. Click **Reset poll** and confirm to clear the counts for the next audience.
+5. Reload the page. The votes survived because Docker kept the named volume. Click **Reset poll** and confirm to clear the counts and voter names for the next audience.
 
 ## How a vote travels
 
 | Service | Role |
 | --- | --- |
-| web | Nginx serves the page on localhost:8080 and forwards requests under `/api/` to `api:3000`. |
-| api | Node.js increments the chosen count in a single SQL statement and returns the latest totals. |
-| db | PostgreSQL stores the counts in the `votes` volume. |
+| web | Nginx serves the page on localhost:8117 and forwards requests under `/api/` to `api:3000`. |
+| api | Node.js validates voter names and records each vote and voter in one transaction, then returns the latest totals. |
+| db | PostgreSQL stores the counts and case-insensitive voter names in the `votes` volume. |
 
 Compose provides the internal service names and waits for the database and API health checks during startup.
+
+## Integration test
+
+With the app running, execute `npm test` from `api`. The test resets the poll, so do not run it against data you want to keep. Set `POLL_API_URL` to test a different API base URL (default: `http://127.0.0.1:8117/api`).
 
 ## Cleanup
 

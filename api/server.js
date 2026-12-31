@@ -11,7 +11,73 @@ await db.query(`
   );
   INSERT INTO choices (name) VALUES ('Burgers'), ('Pizza'), ('Sushi'), ('Tacos')
   ON CONFLICT DO NOTHING;
+  CREATE TABLE IF NOT EXISTS voters (
+    name text PRIMARY KEY
+  );
 `);
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readVoterName(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (Buffer.byteLength(body) > 4096) {
+      throw new RequestError(400, 'Enter a name up to 100 characters.');
+    }
+  }
+
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw new RequestError(400, 'Enter your name to vote.');
+  }
+
+  if (typeof data?.name !== 'string' || !data.name.trim()) {
+    throw new RequestError(400, 'Enter your name to vote.');
+  }
+
+  const name = data.name.trim();
+  if (name.length > 100) {
+    throw new RequestError(400, 'Enter a name up to 100 characters.');
+  }
+
+  return name;
+}
+
+async function castVote(choice, name) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query('UPDATE choices SET votes = votes + 1 WHERE name = $1', [choice]);
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return { status: 404, error: 'Unknown choice' };
+    }
+
+    const voter = await client.query(
+      'INSERT INTO voters (name) VALUES ($1) ON CONFLICT DO NOTHING RETURNING name',
+      [name.toLowerCase()]
+    );
+    if (!voter.rowCount) {
+      await client.query('ROLLBACK');
+      return { status: 409, error: 'This name has already voted.' };
+    }
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 createServer(async (req, res) => {
   function send(status, data) {
@@ -22,10 +88,22 @@ createServer(async (req, res) => {
   try {
     const vote = req.url.match(/^\/api\/vote\/([A-Za-z]+)$/);
     if (req.method === 'POST' && vote) {
-      const result = await db.query('UPDATE choices SET votes = votes + 1 WHERE name = $1', [vote[1]]);
-      if (!result.rowCount) return send(404, { error: 'Unknown choice' });
+      const name = await readVoterName(req);
+      const rejection = await castVote(vote[1], name);
+      if (rejection) return send(rejection.status, { error: rejection.error });
     } else if (req.method === 'POST' && req.url === '/api/reset') {
-      await db.query('UPDATE choices SET votes = 0');
+      const client = await db.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('UPDATE choices SET votes = 0');
+        await client.query('DELETE FROM voters');
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
     } else if (req.method !== 'GET' || req.url !== '/api/results') {
       return send(404, { error: 'Unknown route' });
     }
@@ -33,6 +111,7 @@ createServer(async (req, res) => {
     const { rows } = await db.query('SELECT name, votes FROM choices ORDER BY name');
     send(200, rows);
   } catch (error) {
+    if (error instanceof RequestError) return send(error.status, { error: error.message });
     console.error(error);
     send(503, { error: 'Database unavailable' });
   }
