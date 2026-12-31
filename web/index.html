@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lunch Club · Team poll</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <strong>
+      <svg width="42" height="42" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <circle cx="21" cy="21" r="20" fill="#ffca54" stroke="none"/>
+        <path d="M7 28h28M10 24a11 11 0 0 1 22 0ZM21 13V9m-2 0h4"/>
+      </svg>
+      Lunch Club
+    </strong>
+    <span id="status" role="status">Connecting…</span>
+  </header>
+  <main>
+    <h1>What’s for lunch?</h1>
+    <p>Pick a favorite. Every click counts as a vote.</p>
+    <section aria-label="Lunch poll">
+      <div class="summary">
+        <b id="total" aria-live="polite">Loading votes…</b>
+        <button id="reset" disabled>↺ Reset poll</button>
+      </div>
+      <div id="choices"></div>
+    </section>
+    <p id="error" role="alert"></p>
+  </main>
+  <template>
+    <article>
+      <span class="icon" aria-hidden="true"></span>
+      <div class="results">
+        <div class="label"><b></b><span></span></div>
+        <div class="track"><div></div></div>
+      </div>
+      <button>+ Vote</button>
+    </article>
+  </template>
+</body>
+</html>
