@@ -8,6 +8,7 @@ const menu = {
 const statusLabel = document.querySelector('#status');
 const reset = document.querySelector('#reset');
 const error = document.querySelector('#error');
+const nameInput = document.querySelector('#name');
 const rows = new Map();
 let busy = false;
 
@@ -20,7 +21,15 @@ function createRow(name) {
   row.querySelector('b').textContent = name;
   const button = row.querySelector('button');
   button.setAttribute('aria-label', 'Vote for ' + name);
-  button.onclick = () => enqueue('vote/' + name);
+  button.onclick = () => {
+    const voterName = nameInput.value.trim();
+    if (!voterName) {
+      error.textContent = 'Enter your name to vote.';
+      nameInput.focus();
+      return;
+    }
+    enqueue('vote/' + name, voterName);
+  };
   document.querySelector('#choices').append(row);
   rows.set(name, row);
   return row;
@@ -39,15 +48,28 @@ function render(results) {
 }
 
 // Serialize clicks so a slower background refresh cannot overwrite a new vote.
-async function update(action = 'results') {
+async function update(action = 'results', voterName) {
   busy = true;
   try {
-    const response = await fetch('/api/' + action, {
+    const options = {
       method: action === 'results' ? 'GET' : 'POST',
       signal: AbortSignal.timeout(6000)
-    });
-    if (!response.ok) throw new Error('Request failed');
-    render(await response.json());
+    };
+    if (voterName !== undefined) {
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify({ name: voterName });
+    }
+
+    const response = await fetch('/api/' + action, options);
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status >= 400 && response.status < 500) {
+        error.textContent = data.error || 'Your vote couldn’t be counted.';
+        return;
+      }
+      throw new Error('Request failed');
+    }
+    render(data);
     statusLabel.textContent = 'Live results';
     statusLabel.classList.add('live');
     error.textContent = '';
@@ -61,11 +83,14 @@ async function update(action = 'results') {
 }
 
 let pending = update();
-function enqueue(action) {
-  pending = pending.then(() => update(action));
+function enqueue(action, voterName) {
+  pending = pending.then(() => update(action, voterName));
 }
+nameInput.addEventListener('input', () => {
+  error.textContent = '';
+});
 reset.onclick = () => {
-  if (confirm('Clear all votes for everyone?')) enqueue('reset');
+  if (confirm('Clear all votes and voter names for everyone?')) enqueue('reset');
 };
 setInterval(() => {
   if (!busy) enqueue('results');

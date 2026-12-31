@@ -20,8 +20,12 @@
   </header>
   <main>
     <h1>What’s for lunch?</h1>
-    <p>Pick a favorite. Every click counts as a vote.</p>
+    <p id="poll-help">Enter your name, then pick a favorite. Each name can vote once.</p>
     <section aria-label="Lunch poll">
+      <div class="voter">
+        <label for="name">Your name</label>
+        <input id="name" name="name" type="text" autocomplete="name" maxlength="100" placeholder="e.g. Alex" aria-describedby="poll-help" required>
+      </div>
       <div class="summary">
         <b id="total" aria-live="polite">Loading votes…</b>
         <button id="reset" disabled>↺ Reset poll</button>
