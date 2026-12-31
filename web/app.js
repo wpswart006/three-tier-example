@@ -6,9 +6,14 @@ const menu = {
 };
 
 const statusLabel = document.querySelector('#status');
+const close = document.querySelector('#close');
 const reset = document.querySelector('#reset');
 const error = document.querySelector('#error');
 const nameInput = document.querySelector('#name');
+const voter = document.querySelector('.voter');
+const pollHelp = document.querySelector('#poll-help');
+const closedMessage = document.querySelector('#closed-message');
+const section = document.querySelector('section');
 const rows = new Map();
 let busy = false;
 
@@ -19,7 +24,17 @@ function createRow(name) {
   row.style.setProperty('--accent', accent);
   row.querySelector('.icon').textContent = icon;
   row.querySelector('b').textContent = name;
-  const button = row.querySelector('button');
+  const option = row.querySelector('.option');
+  const details = row.querySelector('.voter-details');
+  details.id = 'voters-' + name.toLowerCase();
+  option.setAttribute('aria-controls', details.id);
+  option.setAttribute('aria-label', 'Show voters for ' + name);
+  option.onclick = () => {
+    const expanded = option.getAttribute('aria-expanded') === 'true';
+    option.setAttribute('aria-expanded', String(!expanded));
+    details.hidden = expanded;
+  };
+  const button = row.querySelector('.vote');
   button.setAttribute('aria-label', 'Vote for ' + name);
   button.onclick = () => {
     const voterName = nameInput.value.trim();
@@ -35,15 +50,35 @@ function createRow(name) {
   return row;
 }
 
-function render(results) {
-  const total = results.reduce((sum, item) => sum + item.votes, 0);
+function render(poll) {
+  const total = poll.choices.reduce((sum, item) => sum + item.votes, 0);
   document.querySelector('#total').textContent = total + (total === 1 ? ' vote' : ' votes');
-  reset.disabled = !total;
-  for (const { name, votes } of results) {
+  reset.disabled = !total && !poll.closed;
+  close.hidden = poll.closed;
+  close.disabled = poll.closed;
+  voter.hidden = poll.closed;
+  pollHelp.hidden = poll.closed;
+  closedMessage.hidden = !poll.closed;
+  section.classList.toggle('closed', poll.closed);
+  for (const { name, votes, voters } of poll.choices) {
     const row = rows.get(name) || createRow(name);
     const percent = total ? Math.round(100 * votes / total) : 0;
     row.querySelector('.label span').textContent = votes + ' · ' + percent + '%';
-    row.querySelector('.track div').style.width = percent + '%';
+    row.querySelector('.track span').style.width = percent + '%';
+    const button = row.querySelector('.vote');
+    button.hidden = poll.closed;
+    button.disabled = poll.closed;
+    const option = row.querySelector('.option');
+    option.disabled = !poll.closed;
+    if (poll.closed) {
+      const details = row.querySelector('.voter-details');
+      details.classList.toggle('has-voters', voters.length > 0);
+      details.textContent = voters.length ? voters.join(', ') : 'No recorded voters for this option.';
+      option.setAttribute('aria-label', `Show voters for ${name}, ${votes} ${votes === 1 ? 'vote' : 'votes'}`);
+    } else {
+      option.setAttribute('aria-expanded', 'false');
+      row.querySelector('.voter-details').hidden = true;
+    }
   }
 }
 
@@ -70,8 +105,8 @@ async function update(action = 'results', voterName) {
       throw new Error('Request failed');
     }
     render(data);
-    statusLabel.textContent = 'Live results';
-    statusLabel.classList.add('live');
+    statusLabel.textContent = data.closed ? 'Poll closed' : 'Poll open';
+    statusLabel.classList.toggle('live', !data.closed);
     error.textContent = '';
   } catch {
     statusLabel.textContent = 'Reconnecting…';
@@ -89,8 +124,11 @@ function enqueue(action, voterName) {
 nameInput.addEventListener('input', () => {
   error.textContent = '';
 });
+close.onclick = () => {
+  if (confirm('Close the poll for everyone and show the final results? Voting cannot be resumed.')) enqueue('close');
+};
 reset.onclick = () => {
-  if (confirm('Clear all votes and voter names for everyone?')) enqueue('reset');
+  if (confirm('Clear all votes and voter names, and start a new poll?')) enqueue('reset');
 };
 setInterval(() => {
   if (!busy) enqueue('results');

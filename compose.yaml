@@ -3,7 +3,7 @@ services:
   web:
     build: ./web
     ports:
-      - "0.0.0.0:8117:80"
+      - "0.0.0.0:8169:80"
     depends_on:
       api:
         condition: service_healthy
@@ -11,6 +11,7 @@ services:
   api:
     build: ./api
     init: true
+    restart: unless-stopped
     environment:
       PGHOST: db
       PGUSER: lunch
